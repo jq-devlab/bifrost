@@ -1,0 +1,197 @@
+---
+// ComponentGrid.astro
+//
+// This is an Astro component — it runs at BUILD TIME, not in the browser.
+// It queries the 'docs' content collection, filters to entries under the
+// 'components/' directory, and renders a responsive card grid.
+//
+// Astro components have two sections separated by '---':
+//   1. The "frontmatter" / script section (between the --- fences): runs
+//      server-side / at build time. You can import modules, call async
+//      functions, define variables.
+//   2. The template section (below the second ---): JSX-like HTML with
+//      {expressions} for dynamic content.
+
+import { getCollection } from 'astro:content';
+
+// getCollection('docs') returns all entries in src/content/docs/.
+// We filter to only entries whose ID starts with 'components/' — that's how
+// we separate component pages from the Bifrost docs pages.
+const allDocs = await getCollection('docs');
+const components = allDocs
+  .filter(entry => entry.id.startsWith('components/'))
+  .sort((a, b) => {
+    // Sort by sidebar.order if set, then alphabetically by title.
+    const orderA = a.data.sidebar?.order ?? 999;
+    const orderB = b.data.sidebar?.order ?? 999;
+    if (orderA !== orderB) return orderA - orderB;
+    return a.data.title.localeCompare(b.data.title);
+  });
+
+// Build a human-readable label and a CSS class for each component type.
+// This drives the coloured badge on each card.
+const typeConfig: Record<string, { label: string; className: string }> = {
+  service:   { label: 'Service',   className: 'badge--service' },
+  extension: { label: 'Extension', className: 'badge--extension' },
+  library:   { label: 'Library',   className: 'badge--library' },
+  cli:       { label: 'CLI',       className: 'badge--cli' },
+};
+---
+
+{components.length === 0 ? (
+  <p class="no-components">
+    No components registered yet.
+    See the <a href="/bifrost/">Bifrost docs</a> to add your first component.
+  </p>
+) : (
+  <div class="component-grid">
+    {components.map(component => {
+      // entry.id is the file path relative to src/content/docs/,
+      // e.g. 'components/example-notes-app.mdx'.
+      // The URL Starlight generates strips the extension, so:
+      // 'components/example-notes-app.mdx' → '/components/example-notes-app/'
+      const slug = component.id.replace(/\.mdx?$/, '');
+      const docsUrl = `/${slug}/`;
+
+      const type = component.data.componentType;
+      const badge = type ? typeConfig[type] : undefined;
+      const summary = component.data.summary ?? component.data.description;
+
+      return (
+        <div class="component-card">
+          <div class="card-header">
+            <span class="card-title">{component.data.title}</span>
+            {badge && (
+              <span class={`badge ${badge.className}`}>{badge.label}</span>
+            )}
+          </div>
+
+          {summary && <p class="card-summary">{summary}</p>}
+
+          <div class="card-actions">
+            <a href={docsUrl} class="btn btn--docs">View Docs</a>
+            {component.data.serviceUrl && (
+              <a
+                href={component.data.serviceUrl}
+                class="btn btn--launch"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Launch →
+              </a>
+            )}
+          </div>
+        </div>
+      );
+    })}
+  </div>
+)}
+
+<style>
+  .component-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.25rem;
+    margin-top: 1rem;
+  }
+
+  .component-card {
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    background: var(--sl-color-bg-nav);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .component-card:hover {
+    border-color: var(--sl-color-accent);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .card-title {
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--sl-color-text);
+  }
+
+  /* Type badge — small pill with coloured background */
+  .badge {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .badge--service   { background: #d1fae5; color: #065f46; }
+  .badge--extension { background: #e0e7ff; color: #3730a3; }
+  .badge--library   { background: #fef3c7; color: #92400e; }
+  .badge--cli       { background: #f3f4f6; color: #374151; }
+
+  /* Dark mode overrides — Starlight sets [data-theme="dark"] on <html> */
+  :global([data-theme="dark"]) .badge--service   { background: #064e3b; color: #6ee7b7; }
+  :global([data-theme="dark"]) .badge--extension { background: #312e81; color: #a5b4fc; }
+  :global([data-theme="dark"]) .badge--library   { background: #78350f; color: #fde68a; }
+  :global([data-theme="dark"]) .badge--cli       { background: #1f2937; color: #d1d5db; }
+
+  .card-summary {
+    font-size: 0.875rem;
+    color: var(--sl-color-text-accent);
+    line-height: 1.5;
+    flex: 1;
+  }
+
+  .card-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: auto;
+  }
+
+  .btn {
+    display: inline-block;
+    padding: 0.4rem 0.9rem;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .btn--docs {
+    border: 1px solid var(--sl-color-accent);
+    color: var(--sl-color-accent);
+    background: transparent;
+  }
+
+  .btn--docs:hover {
+    background: var(--sl-color-accent);
+    color: var(--sl-color-white);
+  }
+
+  .btn--launch {
+    background: var(--sl-color-accent);
+    color: var(--sl-color-white);
+    border: 1px solid transparent;
+  }
+
+  .btn--launch:hover {
+    filter: brightness(1.1);
+  }
+
+  .no-components {
+    color: var(--sl-color-text-accent);
+    font-style: italic;
+  }
+</style>

@@ -1,0 +1,26 @@
+/*
+ * custom.css
+ *
+ * Starlight uses CSS custom properties (variables) for its entire colour system.
+ * Overriding them here is the cleanest way to theme the site without touching
+ * Starlight internals. The variables are split into :root (light mode) and
+ * [data-theme="dark"] (dark mode).
+ *
+ * See all available variables:
+ * https://starlight.astro.build/guides/css-and-tailwind/
+ */
+
+:root {
+  /* Accent colour: the primary interactive colour used for links, buttons,
+     active sidebar items, and the top progress bar.
+     We're using a deep indigo — distinctive but not aggressive. */
+  --sl-color-accent-low:  #e0e7ff;
+  --sl-color-accent:      #4f46e5;
+  --sl-color-accent-high: #3730a3;
+}
+
+[data-theme='dark'] {
+  --sl-color-accent-low:  #312e81;
+  --sl-color-accent:      #818cf8;
+  --sl-color-accent-high: #e0e7ff;
+}

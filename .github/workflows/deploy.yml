@@ -1,0 +1,122 @@
+# .github/workflows/deploy.yml
+#
+# Deployment pipeline — runs after CI passes on the main branch.
+# Builds the site and syncs it to S3, then invalidates the CloudFront cache.
+#
+# ── How the AWS credentials work (no stored keys!) ──────────────────────────
+#
+# This workflow uses OIDC (OpenID Connect) to get temporary AWS credentials:
+#
+#   1. GitHub generates a short-lived OIDC token for this workflow run.
+#   2. 'configure-aws-credentials' action sends it to AWS STS.
+#   3. AWS verifies the token is from github.com and matches our repo/branch.
+#   4. AWS returns temporary credentials (valid ~1 hour).
+#   5. The workflow uses those credentials for s3/cloudfront commands.
+#
+# No AWS access key is ever stored in GitHub. The role ARN is not secret
+# (it's just a reference), so we store it as a GitHub Variable (not Secret).
+#
+# ── Required GitHub repository variables (Settings → Variables → Actions) ───
+#   AWS_DEPLOY_ROLE_ARN          — from 'cdk deploy' output: DeployRoleArn
+#   AWS_BUCKET_NAME              — from 'cdk deploy' output: BucketName
+#   AWS_CLOUDFRONT_DISTRIBUTION_ID — from 'cdk deploy' output: DistributionId
+
+name: Deploy
+
+on:
+  # Run after CI completes on main — this way we only deploy if CI passed.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+# These permissions are required for the OIDC token exchange.
+# 'id-token: write' allows the workflow to request an OIDC token from GitHub.
+# 'contents: read' allows checkout.
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to S3 + CloudFront
+    # Only run if CI succeeded — 'workflow_run' fires on both success and failure.
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: site
+
+      - name: Build site
+        run: npm run build
+        working-directory: site
+
+      # ── AWS credentials via OIDC ─────────────────────────────────────────────
+      # This action handles the OIDC token exchange automatically.
+      # role-to-assume is the IAM role created by our CDK HostingStack.
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      # ── Sync to S3 ───────────────────────────────────────────────────────────
+      #
+      # We use TWO sync passes to set different cache headers:
+      #
+      # Pass 1: Static assets (JS, CSS, images, fonts)
+      #   Astro content-hashes these filenames (e.g. app.a1b2c3.js).
+      #   A different build always produces a different filename, so it's safe
+      #   to tell browsers to cache them for 1 year (max-age=31536000).
+      #   'immutable' tells modern browsers to NEVER revalidate — no HEAD request.
+      #
+      # Pass 2: HTML files
+      #   These reference the hashed assets. After a deploy, the new HTML files
+      #   point to the new asset filenames. We must NOT cache HTML, or users
+      #   might load new HTML pointing to assets that are being uploaded.
+      #   'no-cache' means "revalidate every time" (not "never cache").
+      #   --delete removes files from S3 that no longer exist in the build.
+      #
+      - name: Deploy static assets to S3
+        run: |
+          aws s3 sync site/dist/ s3://${{ vars.AWS_BUCKET_NAME }}/ \
+            --exclude "*.html" \
+            --cache-control "public,max-age=31536000,immutable"
+
+      - name: Deploy HTML files to S3
+        run: |
+          aws s3 sync site/dist/ s3://${{ vars.AWS_BUCKET_NAME }}/ \
+            --exclude "*" \
+            --include "*.html" \
+            --cache-control "no-cache,no-store,must-revalidate" \
+            --delete
+
+      # ── CloudFront cache invalidation ─────────────────────────────────────────
+      #
+      # CloudFront caches your files at edge locations worldwide. After uploading
+      # new files to S3, CloudFront doesn't know they changed — it would keep
+      # serving the old cached versions until the TTL expires (potentially hours).
+      #
+      # Invalidation tells CloudFront: "delete your cached copy of these paths".
+      # The next request for each path will be fetched fresh from S3.
+      #
+      # "/*" invalidates everything. For large sites this costs money ($0.005/1000
+      # paths after the first 1000 free invalidations/month). For Bifrost's scale
+      # this will always be free. On a larger site, only invalidate changed paths.
+      - name: Invalidate CloudFront cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id ${{ vars.AWS_CLOUDFRONT_DISTRIBUTION_ID }} \
+            --paths "/*"

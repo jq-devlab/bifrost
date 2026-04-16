@@ -1,0 +1,6 @@
+cdk.out/
+.cdk.staging/
+dist/
+*.d.ts
+*.js
+!jest.config.js

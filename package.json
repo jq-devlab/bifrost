@@ -1,0 +1,18 @@
+{
+  "name": "bifrost",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "site",
+    "infra"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=site",
+    "build": "npm run build --workspace=site",
+    "preview": "npm run preview --workspace=site",
+    "check": "npm run check --workspace=site",
+    "infra:synth": "npm run synth --workspace=infra",
+    "infra:deploy": "npm run deploy --workspace=infra",
+    "infra:diff": "npm run diff --workspace=infra"
+  }
+}

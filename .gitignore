@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+.npm
+
+# Build outputs
+dist/
+.astro/
+
+# CDK artifacts
+infra/cdk.out/
+infra/.cdk.staging/
+infra/dist/
+
+# Environment — never commit secrets
+.env
+.env.local
+.env.*.local
+
+# CDK context is auto-generated; commit cdk.context.json if you want
+# deterministic lookups in CI without live AWS calls
+# cdk.context.json
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+.idea/
+*.swp
+*.swo

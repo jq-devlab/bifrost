@@ -1,0 +1,176 @@
+---
+title: What is Bifrost?
+description: Architecture, concepts, and how to register a new component
+sidebar:
+  order: 1
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+Bifrost is a **navigation harness** — a central website that gives you a single
+front door to all your coding projects. It does two things for each registered
+project:
+
+1. **Documentation** — an interactive docs page hosted inside Bifrost itself.
+2. **Launch link** (optional) — a direct button to the live service, if the
+   project is something you can open in a browser.
+
+---
+
+## Why a harness?
+
+When you have many projects spread across different repos, domains, and README
+files, finding the right one becomes friction. Bifrost eliminates that friction:
+one URL, one search box, one consistent navigation.
+
+---
+
+## Architecture overview
+
+```
+Browser
+  │
+  ▼
+CloudFront (CDN + HTTPS + auth gate)
+  │  Lambda@Edge checks every request for a valid login session.
+  │  Unauthenticated requests are bounced to the Cognito login page.
+  ▼
+S3 Bucket (private)
+  │  Holds the static build output — HTML, CSS, JS, images.
+  │  Never accessible directly; CloudFront is the only allowed reader.
+  ▼
+Astro Starlight (build time)
+  Reads MDX files → outputs static HTML.
+  No server required after build.
+```
+
+### AWS services used
+
+| Service | Role |
+|---|---|
+| **S3** | Stores the built static files |
+| **CloudFront** | CDN: caches & delivers files globally, enforces HTTPS |
+| **ACM** | Issues and renews the TLS certificate automatically |
+| **Route 53** | DNS — maps `webbastelbruchbude.de` to CloudFront |
+| **Cognito** | User accounts, login/logout, future Google SSO |
+| **Lambda@Edge** | Runs on every CloudFront request to check for a valid session |
+| **IAM (OIDC)** | Lets GitHub Actions deploy to S3 without storing AWS keys |
+
+---
+
+## How authentication works
+
+Bifrost uses the **Authorization Code + PKCE** flow — the modern, secure way
+to do browser-based OAuth2 without ever exposing a client secret.
+
+```
+1. You visit webbastelbruchbude.de
+2. Lambda@Edge: no session cookie → redirect to Cognito Hosted UI
+3. You enter username + password on the AWS-hosted login page
+4. Cognito redirects back to /auth/callback?code=abc123
+5. Lambda@Edge exchanges the code for tokens (id_token, access_token)
+6. Lambda sets a secure HttpOnly cookie containing the id_token JWT
+7. All future requests: Lambda validates the JWT locally (no network call needed)
+8. Cookie expires → you're prompted to log in again
+```
+
+**PKCE** (Proof Key for Code Exchange) means Lambda@Edge generates a random
+secret before the redirect, hashes it, and sends the hash to Cognito. When
+exchanging the code for tokens, it sends the original secret. This prevents
+an attacker who intercepts the `code` from being able to use it.
+
+---
+
+## Registering a new component
+
+Each project is a single `.mdx` file in `site/src/content/docs/components/`.
+
+### Minimal example (docs-only, e.g. a browser extension)
+
+```mdx
+---
+title: My Browser Extension
+description: Saves highlighted text to your notes.
+componentType: extension
+---
+
+## Installation
+
+Download from the Chrome Web Store...
+```
+
+### Full example (live service with a launch URL)
+
+```mdx
+---
+title: Notes App
+description: A Markdown notes application with tag search.
+componentType: service
+serviceUrl: https://notes.webbastelbruchbude.de
+summary: Take and search notes with Markdown support.
+---
+
+## Features
+
+...
+```
+
+### Frontmatter fields
+
+| Field | Required | Description |
+|---|---|---|
+| `title` | ✓ | Display name shown in sidebar and card |
+| `description` | ✓ | Used by search and meta tags |
+| `componentType` | — | `service` \| `extension` \| `library` \| `cli` |
+| `serviceUrl` | — | Live URL — triggers the "Launch →" button |
+| `summary` | — | Short text for the home-page card (falls back to `description`) |
+
+### Component types
+
+<CardGrid>
+  <Card title="service" icon="laptop">
+    A running web application. Shows docs **and** a Launch button pointing at the live URL.
+  </Card>
+  <Card title="extension" icon="puzzle">
+    A browser extension. Shows docs only — there is no URL to launch.
+  </Card>
+  <Card title="library" icon="open-book">
+    A reusable package (npm, pip, etc.). Shows docs; you can optionally link to the registry page via `serviceUrl`.
+  </Card>
+  <Card title="cli" icon="terminal-window">
+    A command-line tool. Shows docs; link to a release download via `serviceUrl` if useful.
+  </Card>
+</CardGrid>
+
+---
+
+## Local development
+
+```bash
+# Install all workspace dependencies
+npm install
+
+# Start the Astro dev server (hot-reload, no auth gate)
+npm run dev
+
+# Type-check MDX frontmatter and Astro components
+npm run check
+
+# Build the static site to site/dist/
+npm run build
+```
+
+The dev server runs at `http://localhost:4321` and auto-reloads on every file save.
+Authentication is **not** enforced locally — Lambda@Edge only runs in AWS.
+
+---
+
+## Deploying
+
+Deployments are fully automated via GitHub Actions:
+
+1. Push to `main` → CI builds and type-checks the site.
+2. On success, the deploy workflow syncs `site/dist/` to S3 and invalidates
+   the CloudFront cache so visitors see the new content within seconds.
+
+See `.github/workflows/deploy.yml` for the full pipeline.

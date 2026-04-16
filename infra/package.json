@@ -1,0 +1,25 @@
+{
+  "name": "bifrost-infra",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build":  "tsc",
+    "synth":  "npx cdk synth",
+    "diff":   "npx cdk diff",
+    "deploy": "npx cdk deploy --all --require-approval never",
+    "destroy": "npx cdk destroy --all"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.170.0",
+    "constructs":  "^10.3.0",
+    "jose":        "^5.9.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.145",
+    "@types/node":       "^22.0.0",
+    "aws-cdk":           "^2.170.0",
+    "esbuild":           "^0.24.0",
+    "ts-node":           "^10.9.2",
+    "typescript":        "^5.6.0"
+  }
+}

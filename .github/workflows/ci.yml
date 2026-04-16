@@ -1,0 +1,91 @@
+# .github/workflows/ci.yml
+#
+# Continuous Integration — runs on every push and pull request.
+# This workflow's job is to catch broken builds and type errors BEFORE they
+# reach the main branch. It does NOT deploy anything.
+#
+# GitHub Actions concepts used here:
+#   workflow  — the YAML file itself; describes what to do
+#   trigger   — 'on:' block defines which events start the workflow
+#   job       — an independent unit of work that runs on a VM
+#   step      — one command or action inside a job
+#   action    — a reusable step from the marketplace (e.g. actions/checkout)
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  build-site:
+    name: Build & type-check site
+    runs-on: ubuntu-latest   # GitHub-hosted VM, free for public repos
+
+    steps:
+      # ── Checkout ────────────────────────────────────────────────────────────
+      # Clones the repository into the VM. Without this, there are no files.
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ── Node.js setup ────────────────────────────────────────────────────────
+      # Installs Node 20 and configures npm caching.
+      # 'cache: npm' tells the action to cache ~/.npm between runs, which makes
+      # subsequent 'npm ci' calls much faster (minutes → seconds).
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: site/package-lock.json
+
+      # ── Install dependencies ─────────────────────────────────────────────────
+      # 'npm ci' is the CI-safe alternative to 'npm install':
+      #   - Uses package-lock.json exactly (reproducible builds)
+      #   - Fails if lock file is out of sync with package.json
+      #   - Does NOT update the lock file
+      - name: Install dependencies
+        run: npm ci
+        working-directory: site
+
+      # ── Type check ───────────────────────────────────────────────────────────
+      # 'astro check' runs TypeScript type-checking on all .astro and .ts files
+      # AND validates content collection frontmatter against the Zod schemas in
+      # src/content/config.ts. A missing required field or wrong type fails here.
+      - name: Type check
+        run: npm run check
+        working-directory: site
+
+      # ── Build ────────────────────────────────────────────────────────────────
+      # Astro builds the static site to site/dist/. If any MDX page has a
+      # rendering error or import issue, this step fails.
+      - name: Build
+        run: npm run build
+        working-directory: site
+
+  type-check-infra:
+    name: Type-check CDK infra
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: infra/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: infra
+
+      # tsc --noEmit checks types without writing output files.
+      # This catches CDK API misuse, wrong prop types, etc. early.
+      - name: Type check
+        run: npx tsc --noEmit
+        working-directory: infra

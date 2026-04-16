@@ -1,0 +1,9 @@
+{
+  // Astro ships pre-built tsconfig presets. "strict" enables every helpful
+  // check: no implicit any, strict null checks, etc.
+  // You can also use "strictest" for an even tighter baseline.
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "strictNullChecks": true
+  }
+}

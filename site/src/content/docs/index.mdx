@@ -1,0 +1,31 @@
+---
+# This is the Bifrost hub home page.
+#
+# 'template: splash' activates Starlight's full-width landing-page layout —
+# it removes the sidebar and renders a centred hero section followed by your
+# MDX content. All other pages use the default 'doc' template which includes
+# the sidebar.
+title: Bifrost Hub
+description: Your unified navigation hub for all projects
+template: splash
+hero:
+  tagline: All your projects. One place.
+  actions:
+    - text: What is Bifrost?
+      link: /bifrost/
+      icon: document
+      variant: primary
+    - text: Browse Components
+      link: "#components"
+      icon: puzzle
+      variant: minimal
+---
+
+import ComponentGrid from '../../components/ComponentGrid.astro';
+
+## Components {#components}
+
+Every project registered in Bifrost appears as a card below.
+Projects with a live service show a **Launch →** button alongside their documentation link.
+
+<ComponentGrid />

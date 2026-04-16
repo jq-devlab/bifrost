@@ -1,0 +1,92 @@
+---
+# This is an example "service" component — a live web app you can open.
+# The 'serviceUrl' field is what makes the "Launch →" button appear on the
+# home page card and at the top of this docs page.
+title: Notes App
+description: A Markdown notes application with full-text search and tagging.
+componentType: service
+serviceUrl: https://notes.webbastelbruchbude.de
+summary: Write and search Markdown notes. Tag-based organisation.
+sidebar:
+  order: 1
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+Notes App is a self-hosted Markdown editor with full-text search, tag
+filtering, and automatic backups to S3.
+
+## Features
+
+<CardGrid>
+  <Card title="Markdown editing" icon="pencil">
+    Write with standard Markdown. Rendered preview updates as you type.
+  </Card>
+  <Card title="Full-text search" icon="magnifier">
+    Indexed with MiniSearch. Finds words inside note bodies, not just titles.
+  </Card>
+  <Card title="Tags" icon="list-format">
+    Assign comma-separated tags to each note and filter the list instantly.
+  </Card>
+  <Card title="S3 backup" icon="cloud-download">
+    Daily snapshots of all notes to a private S3 bucket. Restore with one click.
+  </Card>
+</CardGrid>
+
+---
+
+## Quick start
+
+1. Open the app via the **Launch →** button above (or go directly to
+   `https://notes.webbastelbruchbude.de`).
+2. Log in with your Bifrost credentials (same username/password).
+3. Click **New note** to create your first note.
+
+---
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl + N` | New note |
+| `Ctrl + S` | Save current note |
+| `Ctrl + K` | Open search |
+| `Ctrl + /` | Toggle Markdown preview |
+
+---
+
+## Architecture
+
+```
+Browser → CloudFront → API Gateway → Lambda (Node.js)
+                                         │
+                                         ├── DynamoDB (notes metadata)
+                                         └── S3 (note content + attachments)
+```
+
+Authentication reuses the same Cognito User Pool as Bifrost — one login
+covers both sites.
+
+---
+
+## Configuration reference
+
+| Env variable | Description |
+|---|---|
+| `NOTES_TABLE` | DynamoDB table name |
+| `NOTES_BUCKET` | S3 bucket for content and attachments |
+| `COGNITO_USER_POOL_ID` | Shared with Bifrost |
+
+---
+
+## Changelog
+
+### v1.2.0
+- Added tag filtering
+- Improved search ranking
+
+### v1.1.0
+- S3 backup scheduler
+
+### v1.0.0
+- Initial release

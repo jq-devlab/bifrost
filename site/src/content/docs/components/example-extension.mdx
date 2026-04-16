@@ -1,0 +1,105 @@
+---
+# This is an example "extension" component — a browser extension.
+# No 'serviceUrl' is present because there is nothing to "launch" in a browser.
+# The ComponentGrid will show a "View Docs" link only, with no Launch button.
+title: Highlighter Extension
+description: Save highlighted text from any webpage directly to your Notes App.
+componentType: extension
+summary: Browser extension that clips selected text into Notes App with one click.
+sidebar:
+  order: 2
+---
+
+import { Card, CardGrid, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Highlighter Extension is a Chrome/Firefox extension that lets you select any
+text on a webpage and save it as a new note in Notes App with a single
+keyboard shortcut or right-click action.
+
+## Features
+
+<CardGrid>
+  <Card title="One-click save" icon="pencil">
+    Select text → right-click → "Save to Notes". Done.
+  </Card>
+  <Card title="Source linking" icon="external">
+    Every clipped note automatically includes the page title and URL.
+  </Card>
+  <Card title="Tag on capture" icon="list-format">
+    A small popup lets you add tags before saving.
+  </Card>
+  <Card title="Offline queue" icon="laptop">
+    Saves are queued locally when offline and synced when connectivity returns.
+  </Card>
+</CardGrid>
+
+---
+
+## Installation
+
+<Tabs>
+  <TabItem label="Chrome">
+    1. Go to the [Chrome Web Store listing](#) *(link placeholder)*
+    2. Click **Add to Chrome**
+    3. Pin the extension icon to your toolbar for easy access
+  </TabItem>
+  <TabItem label="Firefox">
+    1. Go to the [Firefox Add-ons page](#) *(link placeholder)*
+    2. Click **Add to Firefox**
+    3. Grant the required permissions when prompted
+  </TabItem>
+  <TabItem label="Manual (dev)">
+    ```bash
+    git clone https://github.com/jq-devlab/highlighter-ext
+    cd highlighter-ext
+    npm install && npm run build
+    ```
+    Then load the `dist/` folder as an unpacked extension in your browser's
+    developer mode.
+  </TabItem>
+</Tabs>
+
+---
+
+## Configuration
+
+After installation, click the extension icon and go to **Settings**:
+
+| Setting | Default | Description |
+|---|---|---|
+| Notes App URL | `https://notes.webbastelbruchbude.de` | Target Notes App instance |
+| Default tag | *(empty)* | Pre-fill a tag on every clip |
+| Keyboard shortcut | `Alt + S` | Trigger save without right-click |
+
+---
+
+## Permissions explained
+
+The extension requests these browser permissions:
+
+| Permission | Why |
+|---|---|
+| `activeTab` | Read the current page's URL and title for source attribution |
+| `storage` | Store your settings and the offline queue |
+| `contextMenus` | Add the "Save to Notes" right-click option |
+
+No permission is requested for arbitrary URL access or browsing history.
+
+---
+
+## Development
+
+```bash
+# Start the dev build with watch mode
+npm run dev
+
+# Run tests
+npm test
+
+# Build production bundle
+npm run build
+```
+
+The extension communicates with Notes App via the same REST API used by the
+web interface. Authentication uses a long-lived API token generated in Notes
+App settings.
